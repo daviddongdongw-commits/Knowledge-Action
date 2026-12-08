@@ -307,6 +307,25 @@ body.archive-mode .category-tag[data-action="add"] {
   background: rgba(255, 255, 255, 0.72);
 }
 
+/* 拖拽排序 */
+.book-grid.is-sortable .book-card {
+  cursor: grab;
+}
+
+.book-card.book-dragging {
+  opacity: 0.4;
+  cursor: grabbing;
+  transform: scale(0.97);
+}
+
+.book-card.book-drop-before {
+  box-shadow: inset 3px 0 0 var(--color-primary), var(--shadow-md);
+}
+
+.book-card.book-drop-after {
+  box-shadow: inset -3px 0 0 var(--color-primary), var(--shadow-md);
+}
+
 .book-cover-fallback-char {
   font-size: 48px;
   font-weight: 700;

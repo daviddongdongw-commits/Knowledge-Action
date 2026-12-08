@@ -120,6 +120,7 @@ function enterEditMode() {
   Storage.unlock()
   archiveMode = false
   renderArchiveState()
+  renderBooks()
   showToast('已进入编辑模式，修改只保存在当前浏览器', 'success')
 }
 
@@ -589,6 +590,8 @@ function renderBooks() {
     }
     img.src = url
   })
+
+  setupBookDragDrop()
 }
 
 function showBookForm(bookId = null) {
@@ -1600,6 +1603,89 @@ function setupCategoryDragDrop() {
       renderCategoryFilter()
     })
   })
+}
+
+// ===== 书籍卡片拖拽排序 =====
+let bookDragId = null
+
+function clearBookDropMarks() {
+  $$('.book-drop-before, .book-drop-after').forEach(el => {
+    el.classList.remove('book-drop-before', 'book-drop-after')
+  })
+}
+
+function setupBookDragDrop() {
+  const grid = $('#bookGrid')
+  if (!grid || archiveMode) return
+
+  grid.classList.add('is-sortable')
+  grid.querySelectorAll('.book-card').forEach(card => { card.draggable = true })
+
+  // 容器元素在渲染间保持不变，事件代理只绑定一次
+  if (grid.dataset.bookDragBound === '1') return
+  grid.dataset.bookDragBound = '1'
+
+  grid.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.book-card')
+    if (!card) return
+    bookDragId = card.dataset.bookId
+    card.classList.add('book-dragging')
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', bookDragId)
+    try {
+      e.dataTransfer.setDragImage(card, 30, 30)
+    } catch (err) { /* 部分浏览器不支持自定义拖拽图像 */ }
+  })
+
+  grid.addEventListener('dragend', () => {
+    $$('.book-card').forEach(c => c.classList.remove('book-dragging'))
+    clearBookDropMarks()
+    bookDragId = null
+  })
+
+  grid.addEventListener('dragover', (e) => {
+    if (!bookDragId) return
+    const target = e.target.closest('.book-card')
+    clearBookDropMarks()
+    if (!target || target.dataset.bookId === bookDragId) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    const rect = target.getBoundingClientRect()
+    target.classList.add(e.clientX > rect.left + rect.width / 2 ? 'book-drop-after' : 'book-drop-before')
+  })
+
+  grid.addEventListener('dragleave', (e) => {
+    if (!grid.contains(e.relatedTarget)) clearBookDropMarks()
+  })
+
+  grid.addEventListener('drop', (e) => {
+    const target = e.target.closest('.book-card')
+    if (!bookDragId || !target) return
+    e.preventDefault()
+    const fromId = bookDragId
+    const toId = target.dataset.bookId
+    const rect = target.getBoundingClientRect()
+    const insertAfter = e.clientX > rect.left + rect.width / 2
+    clearBookDropMarks()
+    bookDragId = null
+    moveBook(fromId, toId, insertAfter)
+  })
+}
+
+// 在全局书籍数组里重排，保证切换分类筛选后顺序依然一致
+function moveBook(fromId, toId, insertAfter) {
+  if (!fromId || !toId || fromId === toId) return
+  const books = getBooks()
+  const fromIndex = books.findIndex(b => b.id === fromId)
+  if (fromIndex === -1) return
+  const [moved] = books.splice(fromIndex, 1)
+  let toIndex = books.findIndex(b => b.id === toId)
+  if (toIndex === -1) return
+  if (insertAfter) toIndex += 1
+  books.splice(toIndex, 0, moved)
+  if (saveBooks(books) === false) return
+  renderBooks()
+  showToast('顺序已调整，记得点「保存存档」后同步', 'success')
 }
 
 // ===== 拖拽更新状态 =====
